@@ -126,6 +126,16 @@ python main.py
 
 Then input your idea via terminal!
 
+### Local Web UI (Interfaz local)
+
+You can also run a simple local web interface to operate OpenManus from your browser:
+
+```bash
+python -m app.interface.web --host 127.0.0.1 --port 8000
+```
+
+Then open `http://127.0.0.1:8000` in your browser and submit a prompt.
+
 For MCP tool version, you can run:
 ```bash
 python run_mcp.py

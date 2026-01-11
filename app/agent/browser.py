@@ -8,7 +8,11 @@ from app.logger import logger
 from app.prompt.browser import NEXT_STEP_PROMPT, SYSTEM_PROMPT
 from app.schema import Message, ToolChoice
 from app.tool import BrowserUseTool, Terminate, ToolCollection
-from app.tool.sandbox.sb_browser_tool import SandboxBrowserTool
+try:
+    # Optional: sandbox browser tool depends on external "daytona" package.
+    from app.tool.sandbox.sb_browser_tool import SandboxBrowserTool
+except Exception:  # pragma: no cover
+    SandboxBrowserTool = None  # type: ignore[assignment]
 
 
 # Avoid circular import if BrowserAgent needs BrowserContextHelper
@@ -24,9 +28,10 @@ class BrowserContextHelper:
     async def get_browser_state(self) -> Optional[dict]:
         browser_tool = self.agent.available_tools.get_tool(BrowserUseTool().name)
         if not browser_tool:
-            browser_tool = self.agent.available_tools.get_tool(
-                SandboxBrowserTool().name
-            )
+            if SandboxBrowserTool is not None:
+                browser_tool = self.agent.available_tools.get_tool(
+                    SandboxBrowserTool().name
+                )
         if not browser_tool or not hasattr(browser_tool, "get_current_state"):
             logger.warning("BrowserUseTool not found or doesn't have get_current_state")
             return None
