@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenManus - Interfaz local</title>
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans"; background: #0b0f17; color: #e5e7eb; }
+      .wrap { max-width: 1100px; margin: 0 auto; padding: 20px; }
+      .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+      .card { background: #0f172a; border: 1px solid #1f2a44; border-radius: 12px; padding: 14px; }
+      label { font-size: 12px; color: #cbd5e1; }
+      select, textarea, button { border-radius: 10px; border: 1px solid #233153; background: #0b1224; color: #e5e7eb; }
+      select, button { height: 38px; padding: 0 12px; }
+      textarea { width: 100%; min-height: 110px; padding: 10px 12px; resize: vertical; }
+      button { cursor: pointer; }
+      button.primary { background: #1d4ed8; border-color: #1d4ed8; }
+      button.primary:disabled { opacity: .6; cursor: not-allowed; }
+      .logs { white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size: 12.5px; line-height: 1.35; }
+      .muted { color: #94a3b8; font-size: 12px; }
+      .status { font-size: 12px; color: #a3e635; }
+      .err { color: #fb7185; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="card">
+        <div class="row" style="justify-content: space-between">
+          <div>
+            <div style="font-size: 18px; font-weight: 700">OpenManus — Interfaz local</div>
+            <div class="muted">Ejecuta el agente en tu máquina y mira el progreso en tiempo real.</div>
+          </div>
+          <div id="conn" class="muted">Conectando…</div>
+        </div>
+      </div>
+
+      <div style="height: 12px"></div>
+
+      <div class="card">
+        <div class="row">
+          <div style="min-width: 220px">
+            <label for="mode">Modo</label><br />
+            <select id="mode">
+              <option value="manus">Manus (agente general)</option>
+              <option value="flow">Flow (planning multi-agente)</option>
+            </select>
+          </div>
+          <div style="flex: 1"></div>
+          <div class="status" id="status"></div>
+        </div>
+
+        <div style="height: 10px"></div>
+
+        <label for="prompt">Prompt</label>
+        <textarea id="prompt" placeholder="Describe tu tarea aquí..."></textarea>
+
+        <div style="height: 10px"></div>
+
+        <div class="row">
+          <button id="run" class="primary">Ejecutar</button>
+          <button id="clear">Limpiar logs</button>
+          <div class="muted">Tip: si tu `config/config.toml` no tiene API key, el agente fallará.</div>
+        </div>
+      </div>
+
+      <div style="height: 12px"></div>
+
+      <div class="card">
+        <div class="row" style="justify-content: space-between">
+          <div style="font-weight: 700">Logs / salida</div>
+          <div class="muted">Se muestran los logs del agente mientras corre.</div>
+        </div>
+        <div style="height: 10px"></div>
+        <div id="logs" class="logs"></div>
+      </div>
+    </div>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const logs = $("logs");
+      const conn = $("conn");
+      const status = $("status");
+      const runBtn = $("run");
+      const clearBtn = $("clear");
+
+      function append(line) {
+        logs.textContent += (logs.textContent ? "\n" : "") + line;
+        window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+      }
+
+      function setBusy(busy) {
+        runBtn.disabled = busy;
+        status.textContent = busy ? "Ejecutando…" : "";
+      }
+
+      function connect() {
+        const proto = location.protocol === "https:" ? "wss" : "ws";
+        const ws = new WebSocket(`${proto}://${location.host}/ws`);
+        conn.textContent = "Conectando…";
+
+        ws.onopen = () => {
+          conn.textContent = "Conectado";
+          conn.className = "muted";
+        };
+
+        ws.onclose = () => {
+          conn.textContent = "Desconectado (reintentando…)";
+          conn.className = "muted";
+          setBusy(false);
+          setTimeout(connect, 800);
+        };
+
+        ws.onmessage = (ev) => {
+          let msg;
+          try { msg = JSON.parse(ev.data); } catch { return; }
+          if (msg.type === "ready") return;
+          if (msg.type === "started") { setBusy(true); return; }
+          if (msg.type === "finished") { setBusy(false); append("— terminado —"); return; }
+          if (msg.type === "log") { append(msg.line); return; }
+          if (msg.type === "error") {
+            setBusy(false);
+            append(`[ERROR] ${msg.error}`);
+            conn.className = "err";
+            return;
+          }
+        };
+
+        runBtn.onclick = () => {
+          const prompt = $("prompt").value || "";
+          const mode = $("mode").value || "manus";
+          ws.send(JSON.stringify({ action: "run", prompt, mode }));
+        };
+
+        clearBtn.onclick = () => { logs.textContent = ""; };
+      }
+
+      connect();
+    </script>
+  </body>
+</html>
+

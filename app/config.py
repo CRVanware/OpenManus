@@ -106,7 +106,8 @@ class SandboxSettings(BaseModel):
 
 
 class DaytonaSettings(BaseModel):
-    daytona_api_key: str
+    # Optional: only required when using Daytona sandbox features.
+    daytona_api_key: str = Field(default="", description="Daytona API key")
     daytona_server_url: Optional[str] = Field(
         "https://app.daytona.io/api", description=""
     )
